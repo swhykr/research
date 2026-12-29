@@ -81,6 +81,11 @@ dialog h2{position:static;border:0;padding:0;font-size:20px;color:var(--ink);fon
 .top .soft{font-size:14px;padding:0 14px}
 #cart{list-style:none;margin:0 0 16px;padding:0;border-top:1px solid var(--line)}
 #cart li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0;font-size:15px;line-height:1.4}
+#sheet{overflow:hidden}
+#sheet[open]{display:flex}
+#ask{flex:1;min-width:0;display:flex;flex-direction:column}
+#ask>*{flex:none}
+#ask>#cart{flex:0 1 auto;min-height:0;overflow-y:auto}
 #cart span{flex:1}
 #cart button{flex:none;font-size:14px;color:var(--sub);padding:0 4px 0 10px;text-decoration:underline;text-underline-offset:3px}
 .note{font-size:14px;color:var(--sub);margin:10px 0 0}
@@ -130,18 +135,34 @@ dialog h2{position:static;border:0;padding:0;font-size:20px;color:var(--ink);fon
 {
 // 고객용 시트(공개 보기)에서 바로 읽음. 시트가 바뀌면 다음에 열 때 반영됨
 const SHEET = 'https://docs.google.com/spreadsheets/d/1dJNHGvixQrLppV_ooK07AbPr8YOEz3kPKt8WewCrTc0/gviz/tq';
-const MAX = 60, STEP = 60;
+const STEP = 60;
 let DATA = [], state = 'load', shown = STEP;
+
+const tg = window.Telegram?.WebApp, inTg = !!tg && tg.platform !== 'unknown';
+// 메시지·메뉴 버튼으로 열면 고른 결과를 봇 링크로 돌려줌(링크 64자 = 20건). 예전 키보드 버튼으로 열면 바로 보냄
+const BOT = /^\w{5,32}$/.exec(new URLSearchParams(location.search).get('bot') || '')?.[0];
+const MAX = BOT ? 20 : 60;
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const pack = ids => 'r' + ids.map(id => { const n = +id + 4096; return B64[n >> 12 & 63] + B64[n >> 6 & 63] + B64[n & 63]; }).join('');
+function send() {
+  const ids = s.picked;
+  if (!inTg || !ids.length) return;
+  if (!BOT) { tg.sendData(JSON.stringify({ids})); return; }
+  tg.openTelegramLink(`https://t.me/${BOT}?start=${pack(ids)}`);
+  setTimeout(() => tg.close(), 400);
+}
 
 const T = {
   ko:{title:'리포트 찾기',ph:'종목명, 코드, 키워드',wipe:'검색어 지우기',cart:'담은 리포트',close:'닫기',
     after:'담당자 확인 후 봇 대화창으로 원문을 보내 드립니다.',out:'텔레그램 봇의 [리포트 검색] 버튼으로 여시면 요청하실 수 있습니다.',
-    remove:'빼기',none:'맞는 리포트가 없습니다.',reset:'전체 목록 보기',load:'목록을 불러오는 중입니다.',fail:'목록을 불러오지 못했습니다.',retry:'다시 시도',full:'한 번에 60건까지 요청할 수 있습니다.',
+    remove:'빼기',none:'맞는 리포트가 없습니다.',reset:'전체 목록 보기',load:'목록을 불러오는 중입니다.',fail:'목록을 불러오지 못했습니다.',retry:'다시 시도',full:`한 번에 ${MAX}건까지 요청할 수 있습니다.`,
+    tap:'대화창 아래에 [시작] 버튼이 나오면 한 번 눌러 주세요. 그래야 요청이 접수됩니다.',
     indTitle:'업종 선택',indAll:'업종 전체',change:'바꾸기',show:n=>`${n}건 보기`,pick:'리포트를 선택해 주세요',open:n=>`${n}건 담음 · 요청하기`,send:n=>`${n}건 요청하기`,
     f:{all:'전체',stock:'종목',sector:'산업',market:'시황·전략',bond:'채권',macro:'거시',quant:'퀀트'}},
   zh:{title:'研报查询',ph:'公司名称、代码、关键词',wipe:'清除搜索词',cart:'已选研报',close:'关闭',
     after:'负责人确认后，将在机器人对话中发送原文。',out:'请从 Telegram 机器人的 [리포트 검색] 按钮打开后提交申请。',
-    remove:'移除',none:'没有符合条件的研报。',reset:'查看全部',load:'正在加载列表。',fail:'列表加载失败。',retry:'重试',full:'每次最多申请60篇。',
+    remove:'移除',none:'没有符合条件的研报。',reset:'查看全部',load:'正在加载列表。',fail:'列表加载失败。',retry:'重试',full:`每次最多申请${MAX}篇。`,
+    tap:'返回对话后，请点击下方出现的 [开始] 按钮，申请才会提交。',
     indTitle:'选择行业',indAll:'全部行业',change:'更改',show:n=>`查看${n}篇`,pick:'请选择研报',open:n=>`已选${n}篇 · 提交申请`,send:n=>`申请${n}篇`,
     f:{all:'全部',stock:'个股',sector:'行业',market:'市场·策略',bond:'债券',macro:'宏观',quant:'量化'}}
 };
@@ -153,7 +174,6 @@ const IND = {"반도체": "半导体", "전자": "电子", "컴퓨터·AI": "计
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const norm = s => s.normalize('NFKC').toLowerCase();
-const tg = window.Telegram?.WebApp, inTg = !!tg && tg.platform !== 'unknown';
 // 영문·숫자는 단어 첫머리부터 맞춤(봇 검색과 같은 규칙). 700.HK 는 00700.HK 로
 const word = w => {
   const m = /^(\d{1,5})\.hk$/.exec(w);
@@ -244,7 +264,7 @@ function drawBar() {
   $('open').textContent = n ? t.open(n) : t.pick;
   $('send').textContent = t.send(n);
   $('send').disabled = !inTg;
-  $('after').textContent = inTg ? t.after : t.out;
+  $('after').textContent = !inTg ? t.out : BOT ? t.tap : t.after;
 }
 function drawSheet() {
   $('cart').innerHTML = s.picked.map(id => {
@@ -286,7 +306,7 @@ document.addEventListener('click', e => {
   else if (b.id === 'reset') { s.q = $('q').value = ''; s.f = 'all'; s.ind = []; keep(); again(); }
   else if (b.id === 'retry') load();
   else if (b.id === 'open') { drawSheet(); $('sheet').showModal(); }
-  else if (b.id === 'send') { if (inTg && s.picked.length) tg.sendData(JSON.stringify({ids:s.picked})); }
+  else if (b.id === 'send') send();
   else if ('close' in d) b.closest('dialog').close();
   else if (d.drop) {
     s.picked = s.picked.filter(x => x !== d.drop);
