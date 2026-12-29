@@ -40,6 +40,7 @@ h1{font-size:22px;line-height:1.2;margin:0}
 .lang{display:flex;background:var(--fill);border-radius:10px;padding:2px;flex:none}
 .lang button{padding:0 12px;border-radius:8px;font-size:14px;color:var(--sub)}
 .lang [aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:700}
+.lang.mode button{padding:0 16px;font-size:16px}
 .box{position:relative}
 .box input{width:100%;height:48px;border:1px solid transparent;border-radius:12px;background:var(--fill);padding:0 48px 0 42px;font-size:16px;-webkit-appearance:none;appearance:none}
 .box input::placeholder{color:var(--sub);opacity:1;font-size:15px;letter-spacing:-.02em}
@@ -92,6 +93,31 @@ dialog h2{position:static;border:0;padding:0;font-size:20px;color:var(--ink);fon
 #cart span{flex:1}
 #cart button{flex:none;font-size:14px;color:var(--sub);padding:0 4px 0 10px;text-decoration:underline;text-underline-offset:3px}
 .note{font-size:14px;color:var(--sub);margin:10px 0 0}
+
+#list.month h2{position:static}
+#cal{padding:6px 12px 12px;border-bottom:1px solid var(--line)}
+#cal nav{display:flex;align-items:center;justify-content:center;gap:8px}
+#cal nav b{min-width:132px;text-align:center;font-size:17px}
+#cal nav button{width:48px;font-size:15px;color:var(--key)}
+#cal nav button:disabled{color:var(--line);cursor:default}
+#grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+#grid>span{font-size:13px;color:var(--sub);padding:2px 0}
+#grid button{height:46px;min-height:0;padding:0;border-radius:12px;font-size:16px;line-height:1.2;font-weight:600}
+#grid button small{display:block;font-size:12px;font-weight:600;color:var(--key)}
+#grid button:disabled{color:var(--sub);font-weight:400;cursor:default}
+#grid button:disabled small{visibility:hidden}
+#grid [aria-current]{box-shadow:inset 0 0 0 1.5px var(--key)}
+#grid [aria-pressed=true]{background:var(--key);color:var(--on)}
+#grid [aria-pressed=true] small{color:inherit}
+.call{padding:14px 16px;border-bottom:1px solid var(--line)}
+.call small{display:block;font-size:13px;color:var(--sub)}
+.call b{display:block;margin:3px 0 4px}
+.call small.st{line-height:1.5}
+.call small.st i{font-style:normal;font-weight:700;color:var(--key)}
+.call p{display:flex;gap:8px;margin:10px 0 0}
+.call p button{border-radius:12px;padding:0 18px;font-weight:700;font-size:15px;background:var(--fill)}
+.call p button:first-child{background:var(--key);color:var(--on)}
+#list>.note{margin:0;padding:14px 16px}
 </style>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
@@ -105,8 +131,9 @@ dialog h2{position:static;border:0;padding:0;font-size:20px;color:var(--ink);fon
 
 <section id="find" hidden>
   <header>
-    <div class="top"><h1 data-t="title"></h1>
-      <div class="lang"><button id="to-ko" data-lang="ko">한국어</button><button id="to-zh" data-lang="zh" lang="zh-CN">中文</button></div></div>
+    <div class="top"><h1 id="name" hidden></h1>
+      <div class="lang mode"><button id="v-find" data-view="find" data-t="find"></button><button id="v-cal" data-view="cal" data-t="cal"></button></div>
+      <div class="lang" id="lang"><button id="to-ko" data-lang="ko">한국어</button><button id="to-zh" data-lang="zh" lang="zh-CN">中文</button></div></div>
     <div class="box">
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg>
       <input id="q" type="search" autocomplete="off" enterkeyhint="search"><button id="wipe" hidden>×</button>
@@ -139,10 +166,12 @@ dialog h2{position:static;border:0;padding:0;font-size:20px;color:var(--ink);fon
 const SHEET = 'https://docs.google.com/spreadsheets/d/1dJNHGvixQrLppV_ooK07AbPr8YOEz3kPKt8WewCrTc0/gviz/tq';
 const STEP = 60;
 let DATA = [], state = 'load', shown = STEP;
+// ?m=call 로 열면 컨퍼런스콜 캘린더. 목록은 봇이 잠가서 올린 '앱' 탭이고, 봇이 준 주소의 k 로만 풀림
+const ARG = new URLSearchParams(location.search), CALL = ARG.get('m') === 'call', KEY = ARG.get('k') || '';
 
 const tg = window.Telegram?.WebApp, inTg = !!tg && tg.platform !== 'unknown';
 // 메시지·메뉴 버튼으로 열면 고른 결과를 봇 링크로 돌려줌(링크 64자 = 20건). 예전 키보드 버튼으로 열면 바로 보냄
-const BOT = /^\w{5,32}$/.exec(new URLSearchParams(location.search).get('bot') || '')?.[0];
+const BOT = /^\w{5,32}$/.exec(ARG.get('bot') || '')?.[0];
 const MAX = BOT ? 20 : 60;
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const pack = ids => 'r' + ids.map(id => { const n = +id + 4096; return B64[n >> 12 & 63] + B64[n >> 6 & 63] + B64[n & 63]; }).join('');
@@ -155,21 +184,25 @@ function send() {
 }
 
 const T = {
-  ko:{title:'보고서 검색',ph:'종목명, 종목코드, 키워드를 입력해주세요',wipe:'검색어 지우기',cart:'담은 보고서',close:'닫기',
+  ko:{find:'검색',cal:'캘린더',ph:'종목명, 종목코드, 키워드를 입력해주세요',wipe:'검색어 지우기',cart:'담은 보고서',close:'닫기',
     after:'담당자 확인 후 봇 대화창으로 원문을 보내 드립니다.',out:'텔레그램 봇의 [검색창] 버튼으로 여시면 요청하실 수 있습니다.',
     remove:'빼기',none:'맞는 보고서가 없습니다.',reset:'전체 목록 보기',load:'목록을 불러오는 중입니다.',fail:'목록을 불러오지 못했습니다.',retry:'다시 시도',full:`한 번에 ${MAX}건까지 요청할 수 있습니다.`,
     tap:'대화창 아래에 [시작] 버튼이 나오면 한 번 눌러 주세요. 그래야 요청이 접수됩니다.',
     indTitle:'업종 선택',all:'전체',show:n=>`${n}건 보기`,pick:'보고서를 선택해 주세요',open:n=>`${n}건 요청하기`,send:n=>`${n}건 요청하기`},
-  zh:{title:'研报查询',ph:'请输入公司名称、代码或关键词',wipe:'清除搜索词',cart:'已选研报',close:'关闭',
+  zh:{find:'查询',cal:'日历',ph:'请输入公司名称、代码或关键词',wipe:'清除搜索词',cart:'已选研报',close:'关闭',
     after:'负责人确认后，将在机器人对话中发送原文。',out:'请从 Telegram 机器人的 [검색창] 按钮打开后提交申请。',
     remove:'移除',none:'没有符合条件的研报。',reset:'查看全部',load:'正在加载列表。',fail:'列表加载失败。',retry:'重试',full:`每次最多申请${MAX}篇。`,
     tap:'返回对话后，请点击下方出现的 [开始] 按钮，申请才会提交。',
     indTitle:'选择行业',all:'全部',show:n=>`查看${n}篇`,pick:'请选择研报',open:n=>`申请${n}篇`,send:n=>`申请${n}篇`}
 };
+if (CALL) Object.assign(T.ko, {load:'일정을 불러오는 중입니다.', fail:KEY ? '일정을 불러오지 못했습니다.' : '텔레그램 봇의 [컨퍼런스콜 캘린더] 버튼으로 열어 주세요.', none:'등록된 컨퍼런스콜이 없습니다.',
+  hint:'[입장 안내]와 [다시듣기]는 봇 대화창으로 이어집니다. 대화창 아래에 [시작] 버튼이 나오면 한 번 눌러 주세요.'});
 const KIND = {'심층':'深度','주간':'周报','월간':'月报','코멘트':'点评','시황':'市况','모닝':'晨会'};
 
-// 리포트 DB의 "업종" 이름과 중국어 표시
-const IND = {"반도체": "半导体", "전자": "电子", "컴퓨터·AI": "计算机·AI", "통신": "通信", "인터넷·미디어": "互联网·传媒", "자동차": "汽车", "기계·장비": "机械设备", "신에너지": "新能源", "에너지·화학": "能源·化工", "금속·소재": "金属·材料", "유틸리티·환경": "公用事业·环保", "운송": "交通运输", "금융": "金融", "부동산·리츠": "房地产·REITs", "건설": "建筑", "소비재": "消费品", "식품음료": "食品饮料", "화장품·미용": "化妆品·医美", "헬스케어": "医药健康", "농업": "农林牧渔", "전략·시황": "市场·策略", "채권": "债券", "매크로": "宏观", "퀀트": "量化"};
+// 업종을 보여 주는 순서. 이름은 시트의 '업종'과 '업종(중문)' 칸에서 오고, 여기 없는 새 이름은 맨 뒤에 붙음
+const ORDER = {
+  ko:['반도체','전자','컴퓨터·AI','통신','인터넷·미디어','자동차','2차 전지','신재생에너지','전력기기','신에너지','기계·장비','에너지·화학','금속·소재','유틸리티·환경','운송','금융','부동산·리츠','건설','소비재','식품음료','화장품·미용','헬스케어','농업','전략·시황','채권','매크로','퀀트'],
+  zh:['半导体','电子','计算机·AI','通信','互联网·传媒','汽车','新能源','机械设备','能源·化工','金属·材料','公用事业·环保','交通运输','金融','房地产·REITs','建筑','消费品','食品饮料','化妆品·医美','医药健康','农林牧渔','市场·策略','债券','宏观','量化']};
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -183,32 +216,45 @@ const word = w => {
 function read(table) {
   const v = (c, i) => { const x = c[i]; return x ? String(i ? x.f ?? x.v ?? '' : x.v ?? '').trim() : ''; };
   return table.rows.map(({c}) => {
-    const r = {id:v(c, 0), d:v(c, 1), ko:v(c, 2), zh:v(c, 3), code:v(c, 4), co:v(c, 5), i:v(c, 6), k:v(c, 7), en:v(c, 8)};
-    r.hay = norm([r.ko, r.zh, r.code, r.co, r.en, r.i, IND[r.i] || '', r.k].join(' '));
+    const r = {id:v(c, 0), d:v(c, 1), ko:v(c, 2), zh:v(c, 3), code:v(c, 4), co:v(c, 5), i:v(c, 6), k:v(c, 7), en:v(c, 8), z:v(c, 9)};
+    r.hay = norm([r.ko, r.zh, r.code, r.co, r.en, r.i, r.i.replace(/ /g, ''), r.z, r.k].join(' '));
     return r;
   }).filter(r => /^-?\d+$/.test(r.id) && /^\d{4}-\d\d-\d\d$/.test(r.d) && !r.zh.startsWith('早间参考'))
     .sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : b.id - a.id);
+}
+// 봇의 publish()와 짝: 앞 16바이트가 salt, 나머지는 PBKDF2(1회)로 만든 값과 XOR
+async function open(table) {
+  const raw = Uint8Array.from(atob(table.rows.map(r => String(r.c[0]?.v ?? '').replace(/^:/, '')).join('')), c => c.charCodeAt(0));
+  const body = raw.slice(16), key = await crypto.subtle.importKey('raw', new TextEncoder().encode(KEY), 'PBKDF2', false, ['deriveBits']);
+  const pad = new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-512', salt:raw.slice(0, 16), iterations:1}, key, body.length * 8));
+  const t = now();
+  return JSON.parse(new TextDecoder().decode(body.map((b, i) => b ^ pad[i])))
+    .map(([no, a, b, ko, i, co, note, again]) => ({no, a, b, d:a.slice(0, 10), ko, i, co, note:/^https:/.test(note) ? note : '', again, on:b > t}))
+    .filter(r => r.on || r.note || r.again);
 }
 function load() {
   state = 'load';
   const cb = 'got' + Date.now(), el = document.createElement('script');
   const end = ok => { clearTimeout(timer); window[cb] = () => {}; el.remove(); state = ok ? 'ok' : 'fail'; draw(); };
   const timer = setTimeout(() => end(false), 25000);
-  window[cb] = res => {
+  window[cb] = CALL ? res => open(res.table).then(x => { DATA = x; end(true); }).catch(() => end(false)) : res => {
     try { DATA = read(res.table); } catch { DATA = []; }
     s.picked = s.picked.filter(id => DATA.some(r => r.id === id));
+    s.ind = s.ind.filter(k => keys().includes(k));
     end(DATA.length > 0);
   };
   el.onerror = () => end(false);
-  el.src = `${SHEET}?gid=0&headers=1&tq=${encodeURIComponent('select A,B,C,D,E,F,G,H,J')}&tqx=out:json;responseHandler:${cb}`;
+  if (CALL && !KEY) return end(false);
+  el.src = `${SHEET}?${CALL ? 'gid=20261232&headers=0' : 'gid=0&headers=1'}&tq=${encodeURIComponent(CALL ? "select A where A is not null" : 'select A,B,C,D,E,F,G,H,J,K')}&tqx=out:json;responseHandler:${cb}`;
   document.head.append(el);
   draw();
 }
 // 언어와 업종은 다음에 열 때도 그대로
 const keep = () => { try { localStorage.setItem('find', JSON.stringify({lang:s.lang, ind:s.ind})); } catch {} };
 
-let s = {lang:'', q:'', ind:[], picked:[]};
-try { const o = JSON.parse(localStorage.getItem('find')) || {}; if (T[o.lang]) s.lang = o.lang; s.ind = (o.ind || []).filter(k => IND[k]); } catch {}
+let s = {lang:'', q:'', ind:[], picked:[], view:'find', ym:'', day:''};
+if (CALL) { s.lang = 'ko'; s.view = 'cal'; }
+else try { const o = JSON.parse(localStorage.getItem('find')) || {}; if (T[o.lang]) s.lang = o.lang; s.ind = o.ind || []; } catch {}
 
 const title = r => {
   if (s.lang === 'zh' || !r.ko) return `<span lang="zh-CN">${esc(r.zh)}</span>`;
@@ -220,34 +266,70 @@ const day = d => {
   return new Date(y, m - 1, n).toLocaleDateString(s.lang === 'zh' ? 'zh-CN' : 'ko-KR', {year:y === new Date().getFullYear() ? undefined : 'numeric', month:'long', day:'numeric', weekday:'short'});
 };
 
-const indName = i => s.lang === 'zh' ? IND[i] : i;
+const ind = r => s.lang === 'zh' ? r.z : r.i;
+const keys = () => [...new Set([...(ORDER[s.lang] || []), ...DATA.map(ind).filter(Boolean)])].filter(k => DATA.some(r => ind(r) === k));
 const search = () => { const words = norm(s.q).split(/\s+/).filter(Boolean).map(word); return DATA.filter(r => words.every(w => w.test(r.hay))); };
-const inInd = r => !s.ind.length || s.ind.includes(r.i);
+const inInd = r => !s.ind.length || s.ind.includes(ind(r));
 
 function drawInd() {
   const t = T[s.lang], rows = search();
-  const btn = (k, label, n) => `<button data-i="${k}" aria-pressed="${k ? s.ind.includes(k) : !s.ind.length}"><span>${label}</span><small>${n}</small></button>`;
-  $('opts').innerHTML = btn('', t.all, rows.length) + Object.keys(IND).map(k => btn(k, indName(k), rows.filter(r => r.i === k).length)).join('');
+  const btn = (k, label, n) => `<button data-i="${esc(k)}" aria-pressed="${k ? s.ind.includes(k) : !s.ind.length}"><span>${esc(label)}</span><small>${n}</small></button>`;
+  $('opts').innerHTML = btn('', t.all, rows.length) + keys().map(k => btn(k, k, rows.filter(r => ind(r) === k).length)).join('');
   $('show').textContent = t.show(rows.filter(inInd).length);
 }
+const pad = n => String(n).padStart(2, '0');
+const now = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 16);  // 한국 시각
+// 달을 옮기면 그달에서 먼저 볼 날: 보고서는 가장 최근, 컨퍼런스콜은 오늘부터 가장 가까운 날(없으면 마지막 날)
+const first = days => (CALL && days.find(d => d >= now().slice(0, 10))) || days[days.length - 1] || '';
+function month() {
+  const n = {};
+  for (const r of DATA) n[r.d] = (n[r.d] || 0) + 1;
+  const days = Object.keys(n).sort(), months = [...new Set(days.map(d => d.slice(0, 7)))];
+  if (!n[s.day]) { s.day = first(days); s.ym = s.day.slice(0, 7); }
+  if (!s.day) return '';
+  const [y, m] = s.ym.split('-').map(Number), zh = s.lang === 'zh', at = months.indexOf(s.ym), today = now().slice(0, 10);
+  const move = (k, label, name) => `<button data-ym="${months[at + k] || ''}" aria-label="${name}"${months[at + k] ? '' : ' disabled'}>${label}</button>`;
+  let g = [...(zh ? '日一二三四五六' : '일월화수목금토')].map(w => `<span>${w}</span>`).join('');
+  for (let i = 1; i <= new Date(y, m, 0).getDate(); i++) {
+    const d = `${s.ym}-${pad(i)}`;
+    g += `<button data-day="${d}"${i === 1 ? ` style="grid-column:${new Date(y, m - 1, 1).getDay() + 1}"` : ''} aria-label="${day(d)}${n[d] ? ', ' + n[d] + (zh ? '篇' : '건') : ''}" aria-pressed="${d === s.day}"${d === today ? ' aria-current="date"' : ''}${n[d] ? '' : ' disabled'}>${i}<small>${n[d] || 0}</small></button>`;
+  }
+  return `<div id="cal"><nav>${move(-1, '◀', zh ? '上个月' : '이전 달')}<b>${zh ? `${y}年${m}月` : `${y}년 ${m}월`}</b>${move(1, '▶', zh ? '下个月' : '다음 달')}</nav><div id="grid">${g}</div></div>`;
+}
+const card = r => {
+  const live = r.on && r.a <= now(), st = live ? '진행 중' : r.on ? '예정' : '';
+  const b = (r.on ? `<button data-go="${r.no}">입장 안내</button>` : '') + (r.note ? `<button data-note="${esc(r.note)}">노트 보기</button>` : '') + (!r.on && r.again ? `<button data-go="${r.no}">다시듣기</button>` : '');
+  return `<div class="call"><small class="st">${st && `<i>${st}</i> · `}${r.a.slice(11)}~${r.b.slice(11)}${r.i && ' · ' + esc(r.i)}</small><b>${esc(r.ko)}</b>${r.co && `<small>${esc(r.co)}</small>`}<p>${b}</p></div>`;
+};
+const item = r => {
+  const tag = [ind(r), KIND[r.k] && (s.lang === 'zh' ? KIND[r.k] : r.k), `ID ${r.id}`].filter(Boolean).join(' · ');
+  return `<label class="row"><input type="checkbox" value="${r.id}"${s.picked.includes(r.id) ? ' checked' : ''}><span>${title(r)}<small>${esc(tag)}</small></span></label>`;
+};
 function drawList() {
-  const t = T[s.lang];
+  const t = T[s.lang], cal = s.view === 'cal';
+  $('list').classList.toggle('month', cal);
   if (state !== 'ok') {
     $('list').innerHTML = `<div id="none"><p>${t[state]}</p>${state === 'fail' ? `<button class="soft" id="retry">${t.retry}</button>` : ''}</div>`;
     $('tabs').innerHTML = '';
     return;
   }
+  if (cal) {
+    const top = month(), rows = DATA.filter(r => r.d === s.day);
+    $('list').innerHTML = !top ? `<div id="none"><p>${t.none}</p></div>` :
+      `${top}<h2>${day(s.day)} · ${rows.length}${s.lang === 'zh' ? '篇' : '건'}</h2>${rows.map(CALL ? card : item).join('')}${CALL ? `<p class="note">${t.hint}</p>` : ''}`;
+    $('list').dataset.more = '';
+    return;
+  }
   const found = search();
   // 전체, 고른 업종(누르면 빠짐), 업종 선택
   $('tabs').innerHTML = `<button data-i="" aria-pressed="${!s.ind.length}"><span>${t.all} ${found.length}</span></button>` + s.ind.map(k =>
-    `<button data-i="${k}" aria-pressed="true"><span>${indName(k)} ${found.filter(r => r.i === k).length} ×</span></button>`).join('') + `<button id="ind"><span>${t.indTitle} ▾</span></button>`;
+    `<button data-i="${esc(k)}" aria-pressed="true"><span>${esc(k)} ${found.filter(r => ind(r) === k).length} ×</span></button>`).join('') + `<button id="ind"><span>${t.indTitle} ▾</span></button>`;
   const rows = found.filter(inInd);
   let last = '';
   $('list').innerHTML = rows.slice(0, shown).map(r => {
     const head = r.d === last ? '' : `<h2>${day(r.d)}</h2>`;
     last = r.d;
-    const zh = s.lang === 'zh', tag = [IND[r.i] && indName(r.i), KIND[r.k] && (zh ? KIND[r.k] : r.k), `ID ${r.id}`].filter(Boolean).join(' · ');
-    return `${head}<label class="row"><input type="checkbox" value="${r.id}"${s.picked.includes(r.id) ? ' checked' : ''}><span>${title(r)}<small>${esc(tag)}</small></span></label>`;
+    return head + item(r);
   }).join('') || `<div id="none"><p>${t.none}</p><button class="soft" id="reset">${t.reset}</button></div>`;
   $('list').dataset.more = rows.length > shown ? '1' : '';
   $('wipe').hidden = !s.q;
@@ -274,6 +356,11 @@ function draw() {
   document.documentElement.lang = s.lang === 'zh' ? 'zh-CN' : 'ko';
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = t[e.dataset.t]);
   document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === s.lang));
+  document.querySelectorAll('.mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === s.view));
+  document.querySelector('.box').hidden = $('tabs').hidden = s.view === 'cal';
+  document.querySelector('.mode').hidden = $('lang').hidden = document.querySelector('footer').hidden = CALL;
+  $('name').hidden = !CALL;
+  $('name').textContent = CALL ? document.title = '컨퍼런스콜 캘린더' : '';
   $('q').placeholder = t.ph;
   $('q').setAttribute('aria-label', t.ph);
   $('wipe').setAttribute('aria-label', t.wipe);
@@ -289,12 +376,17 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
-  if (d.lang) { s.lang = d.lang; keep(); draw(); }
+  if (d.lang) { if (s.lang !== d.lang) s.ind = s.lang ? [] : s.ind; s.lang = d.lang; keep(); draw(); }
+  else if (d.view) { s.view = d.view; shown = STEP; draw(); top0(); }
+  else if (d.ym) { s.ym = d.ym; s.day = first([...new Set(DATA.map(r => r.d))].filter(x => x.startsWith(d.ym)).sort()); const next = b === b.parentNode.lastChild; drawList(); $('cal').querySelector('nav').children[next ? 2 : 0].focus({preventScroll:true}); }
+  else if (d.day) { s.day = d.day; const y = $('list').scrollTop; drawList(); $('list').scrollTop = y; $('grid').querySelector(`[data-day="${d.day}"]`).focus({preventScroll:true}); }
+  else if (d.note) inTg ? tg.openLink(d.note) : window.open(d.note, '_blank', 'noopener');
+  else if (d.go) { if (inTg && BOT) { tg.openTelegramLink(`https://t.me/${BOT}?start=${d.go}`); setTimeout(() => tg.close(), 400); } }
   else if (b.id === 'ind') { drawInd(); $('pickInd').showModal(); }
   else if ('i' in d) {
     s.ind = !d.i ? [] : s.ind.includes(d.i) ? s.ind.filter(x => x !== d.i) : [...s.ind, d.i];
     keep(); drawInd(); again();
-    ($('pickInd').open ? $('opts').querySelector(`[data-i="${d.i}"]`) : $('ind')).focus({preventScroll:true});
+    ($('pickInd').open ? $('opts').querySelector(`[data-i="${CSS.escape(d.i)}"]`) : $('ind')).focus({preventScroll:true});
   }
   else if (b.id === 'wipe') { s.q = $('q').value = ''; again(); $('q').focus(); }
   else if (b.id === 'reset') { s.q = $('q').value = ''; s.ind = []; keep(); again(); }
