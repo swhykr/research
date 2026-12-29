@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>리포트 찾기</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* 텔레그램 미니앱에서는 --tg-theme-* 값이 자동으로 들어와 고객의 텔레그램 색을 따라갑니다. */
+:root{color-scheme:light dark;
+--bg:var(--tg-theme-bg-color,light-dark(#ffffff,#17212b));
+--ink:var(--tg-theme-text-color,light-dark(#111418,#f4f6f8));
+--sub:var(--tg-theme-subtitle-text-color,light-dark(#5b6670,#a3b1bf));
+--fill:var(--tg-theme-secondary-bg-color,light-dark(#eef1f4,#232e3c));
+--line:light-dark(#dfe4e8,#2d3a49);
+--key:var(--tg-theme-button-color,light-dark(#1673b8,#2f86cc));
+--on:var(--tg-theme-button-text-color,#ffffff);
+--pick:light-dark(#e8f3fb,#1d3347);
+--out:light-dark(#d5dde4,#0c1218)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--out);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+:lang(zh){word-break:normal;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--key);outline-offset:2px}
+main{height:100%;max-width:480px;margin:auto;background:var(--bg);display:flex;flex-direction:column;position:relative}
+
+#start{flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px;gap:14px}
+#start h1{font-size:28px;line-height:1.3;margin:0 0 22px;font-weight:700}
+#start h1 span{display:block}
+#start button{min-height:72px;border-radius:14px;font-size:21px;font-weight:700;background:var(--key);color:var(--on)}
+
+#find{flex:1;display:flex;flex-direction:column;min-height:0}
+header{padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+h1{font-size:22px;line-height:1.2;margin:0}
+.lang{display:flex;background:var(--fill);border-radius:10px;padding:2px;flex:none}
+.lang button{padding:0 12px;border-radius:8px;font-size:14px;color:var(--sub)}
+.lang [aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:700}
+.box{position:relative}
+.box input{width:100%;height:48px;border:1px solid transparent;border-radius:12px;background:var(--fill);padding:0 48px 0 42px;font-size:16px;-webkit-appearance:none;appearance:none}
+.box input::placeholder{color:var(--sub);opacity:1}
+.box input::-webkit-search-cancel-button{display:none}
+.box svg{position:absolute;left:13px;top:14px;color:var(--sub);pointer-events:none}
+#wipe{position:absolute;right:2px;top:2px;width:44px;font-size:22px;color:var(--sub)}
+#tabs{display:flex;flex-wrap:wrap;gap:0 6px;margin-top:6px}
+#tabs button{padding:5px 0;font-size:14px}
+#tabs span{display:block;padding:5px 11px;border-radius:17px;background:var(--fill)}
+#tabs [aria-pressed=true] span{background:var(--ink);color:var(--bg);font-weight:700}
+
+#ind{display:flex;align-items:center;gap:10px;width:100%;margin-top:4px;padding:0 14px;border-radius:12px;background:var(--pick);font-size:15px;text-align:start}
+#ind span{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 16px}
+#opts button{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;font-size:15px;line-height:1.3;text-align:start}
+#opts button:first-child{grid-column:1/-1}
+#opts small{font-size:13px;color:var(--sub);flex:none}
+#opts [aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--on);font-weight:700}
+#opts [aria-pressed=true] small{color:inherit}
+
+#list{flex:1;overflow-y:auto;overscroll-behavior:contain}
+h2{position:sticky;top:0;z-index:1;margin:0;padding:8px 16px;background:var(--bg);font-size:14px;color:var(--sub);font-weight:600;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px;padding:13px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:has(:checked){background:var(--pick)}
+.row input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--key)}
+.row b{font-weight:700}
+.row small{display:block;font-size:13px;color:var(--sub);margin-top:4px}
+#none{padding:56px 24px;text-align:center}
+#none p{margin:0 0 14px}
+.soft{background:var(--fill);border-radius:12px;padding:0 18px;font-weight:600}
+
+footer{padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--bg)}
+.go{width:100%;min-height:52px;border-radius:12px;background:var(--key);color:var(--on);font-size:17px;font-weight:700}
+.go:disabled{background:var(--fill);color:var(--sub);cursor:default;font-weight:600}
+
+dialog{border:0;padding:20px 16px calc(16px + env(safe-area-inset-bottom,0px));background:var(--bg);color:var(--ink);width:100%;max-width:480px;max-height:88%;margin:auto auto 0;border-radius:18px 18px 0 0;overflow-y:auto}
+dialog::backdrop{background:#0008}
+dialog h2{position:static;border:0;padding:0;font-size:20px;color:var(--ink);font-weight:700}
+.top .soft{font-size:14px;padding:0 14px}
+#cart{list-style:none;margin:0 0 16px;padding:0;border-top:1px solid var(--line)}
+#cart li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0;font-size:15px;line-height:1.4}
+#cart span{flex:1}
+#cart button{flex:none;font-size:14px;color:var(--sub);padding:0 4px 0 10px;text-decoration:underline;text-underline-offset:3px}
+.note{font-size:14px;color:var(--sub);margin:10px 0 0}
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<main>
+<section id="start">
+  <h1><span>언어를 선택해 주세요</span><span lang="zh-CN">请选择语言</span></h1>
+  <button id="ko" data-lang="ko">한국어</button>
+  <button id="zh" data-lang="zh" lang="zh-CN">中文</button>
+</section>
+
+<section id="find" hidden>
+  <header>
+    <div class="top"><h1 data-t="title"></h1>
+      <div class="lang"><button id="to-ko" data-lang="ko">한국어</button><button id="to-zh" data-lang="zh" lang="zh-CN">中文</button></div></div>
+    <div class="box">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg>
+      <input id="q" type="search" autocomplete="off" enterkeyhint="search"><button id="wipe" hidden>×</button>
+    </div>
+    <div id="tabs"></div>
+    <button id="ind" hidden><span id="indNow"></span><b data-t="change"></b></button>
+  </header>
+  <div id="list"></div>
+  <footer><button id="open" class="go"></button></footer>
+</section>
+</main>
+
+<dialog id="sheet">
+  <div id="ask">
+    <div class="top"><h2 data-t="cart"></h2><button class="soft" data-close data-t="close"></button></div>
+    <ul id="cart"></ul>
+    <button id="send" class="go"></button>
+    <p class="note" id="after"></p>
+  </div>
+</dialog>
+
+<dialog id="pickInd">
+  <div class="top"><h2 data-t="indTitle"></h2><button class="soft" data-close data-t="close"></button></div>
+  <div id="opts"></div>
+  <button id="show" class="go" data-close></button>
+</dialog>
+
+<script>
+{
+// 고객용 시트(공개 보기)에서 바로 읽음. 시트가 바뀌면 다음에 열 때 반영됨
+const SHEET = 'https://docs.google.com/spreadsheets/d/1dJNHGvixQrLppV_ooK07AbPr8YOEz3kPKt8WewCrTc0/gviz/tq';
+const MAX = 60, STEP = 60;
+let DATA = [], state = 'load', shown = STEP;
+
+const T = {
+  ko:{title:'리포트 찾기',ph:'종목명, 코드, 키워드',wipe:'검색어 지우기',cart:'담은 리포트',close:'닫기',
+    after:'담당자 확인 후 봇 대화창으로 원문을 보내 드립니다.',out:'텔레그램 봇의 [리포트 검색] 버튼으로 여시면 요청하실 수 있습니다.',
+    remove:'빼기',none:'맞는 리포트가 없습니다.',reset:'전체 목록 보기',load:'목록을 불러오는 중입니다.',fail:'목록을 불러오지 못했습니다.',retry:'다시 시도',full:'한 번에 60건까지 요청할 수 있습니다.',
+    indTitle:'업종 선택',indAll:'업종 전체',change:'바꾸기',show:n=>`${n}건 보기`,pick:'리포트를 선택해 주세요',open:n=>`${n}건 담음 · 요청하기`,send:n=>`${n}건 요청하기`,
+    f:{all:'전체',stock:'종목',sector:'산업',market:'시황·전략',bond:'채권',macro:'거시',quant:'퀀트'}},
+  zh:{title:'研报查询',ph:'公司名称、代码、关键词',wipe:'清除搜索词',cart:'已选研报',close:'关闭',
+    after:'负责人确认后，将在机器人对话中发送原文。',out:'请从 Telegram 机器人的 [리포트 검색] 按钮打开后提交申请。',
+    remove:'移除',none:'没有符合条件的研报。',reset:'查看全部',load:'正在加载列表。',fail:'列表加载失败。',retry:'重试',full:'每次最多申请60篇。',
+    indTitle:'选择行业',indAll:'全部行业',change:'更改',show:n=>`查看${n}篇`,pick:'请选择研报',open:n=>`已选${n}篇 · 提交申请`,send:n=>`申请${n}篇`,
+    f:{all:'全部',stock:'个股',sector:'行业',market:'市场·策略',bond:'债券',macro:'宏观',quant:'量化'}}
+};
+const KIND = {'심층':'深度','주간':'周报','월간':'月报','코멘트':'点评','시황':'市况','모닝':'晨会'};
+
+// 리포트 DB의 "업종" 이름과 중국어 표시
+const IND = {"반도체": "半导体", "전자": "电子", "컴퓨터·AI": "计算机·AI", "통신": "通信", "인터넷·미디어": "互联网·传媒", "자동차": "汽车", "기계·장비": "机械设备", "신에너지": "新能源", "에너지·화학": "能源·化工", "금속·소재": "金属·材料", "유틸리티·환경": "公用事业·环保", "운송": "交通运输", "금융": "金融", "부동산·리츠": "房地产·REITs", "건설": "建筑", "소비재": "消费品", "식품음료": "食品饮料", "화장품·미용": "化妆品·医美", "헬스케어": "医药健康", "농업": "农林牧渔"};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const norm = s => s.normalize('NFKC').toLowerCase();
+const tg = window.Telegram?.WebApp, inTg = !!tg && tg.platform !== 'unknown';
+// 영문·숫자는 단어 첫머리부터 맞춤(봇 검색과 같은 규칙). 700.HK 는 00700.HK 로
+const word = w => {
+  const m = /^(\d{1,5})\.hk$/.exec(w);
+  if (m) w = m[1].padStart(5, '0') + '.hk';
+  return new RegExp((/^[a-z0-9]/.test(w) ? '(?<![a-z0-9])' : '') + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+};
+const AREA = {'전략·시황':'market', '채권':'bond', '매크로':'macro', '퀀트':'quant'};
+function read(table) {
+  const v = (c, i) => { const x = c[i]; return x ? String(i ? x.f ?? x.v ?? '' : x.v ?? '').trim() : ''; };
+  return table.rows.map(({c}) => {
+    const r = {id:v(c, 0), d:v(c, 1), ko:v(c, 2), zh:v(c, 3), code:v(c, 4), co:v(c, 5), i:v(c, 6), k:v(c, 7), en:v(c, 8)};
+    // 종목: 제목에 종목코드가 있는 개별 종목 리포트
+    r.f = AREA[r.i] || (r.code && /[(（]\s*([0-9]{4,6}|[A-Z]{1,5})(\.[A-Z]+)?\s*[)）]/.test(r.zh) ? 'stock' : 'sector');
+    r.hay = norm([r.ko, r.zh, r.code, r.co, r.en, r.i, IND[r.i] || '', r.k].join(' '));
+    return r;
+  }).filter(r => /^-?\d+$/.test(r.id) && /^\d{4}-\d\d-\d\d$/.test(r.d) && !r.zh.startsWith('早间参考'))
+    .sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : b.id - a.id);
+}
+function load() {
+  state = 'load';
+  const cb = 'got' + Date.now(), el = document.createElement('script');
+  const end = ok => { clearTimeout(timer); window[cb] = () => {}; el.remove(); state = ok ? 'ok' : 'fail'; draw(); };
+  const timer = setTimeout(() => end(false), 25000);
+  window[cb] = res => {
+    try { DATA = read(res.table); } catch { DATA = []; }
+    s.picked = s.picked.filter(id => DATA.some(r => r.id === id));
+    end(DATA.length > 0);
+  };
+  el.onerror = () => end(false);
+  el.src = `${SHEET}?gid=0&headers=1&tq=${encodeURIComponent('select A,B,C,D,E,F,G,H,J')}&tqx=out:json;responseHandler:${cb}`;
+  document.head.append(el);
+  draw();
+}
+// 언어와 업종은 다음에 열 때도 그대로
+const keep = () => { try { localStorage.setItem('find', JSON.stringify({lang:s.lang, ind:s.ind})); } catch {} };
+
+let s = {lang:'', q:'', f:'all', ind:[], picked:[]};
+try { const o = JSON.parse(localStorage.getItem('find')) || {}; if (T[o.lang]) s.lang = o.lang; s.ind = (o.ind || []).filter(k => IND[k]); } catch {}
+
+const title = r => {
+  if (s.lang === 'zh' || !r.ko) return `<span lang="zh-CN">${esc(r.zh)}</span>`;
+  const i = r.ko.indexOf(' — ');
+  return i < 0 ? `<b>${esc(r.ko)}</b>` : `<b>${esc(r.ko.slice(0, i))}</b>${esc(r.ko.slice(i))}`;
+};
+const day = d => {
+  const [y, m, n] = d.split('-').map(Number);
+  return new Date(y, m - 1, n).toLocaleDateString(s.lang === 'zh' ? 'zh-CN' : 'ko-KR', {year:y === new Date().getFullYear() ? undefined : 'numeric', month:'long', day:'numeric', weekday:'short'});
+};
+
+const indName = i => s.lang === 'zh' ? IND[i] : i;
+const search = () => { const words = norm(s.q).split(/\s+/).filter(Boolean).map(word); return DATA.filter(r => words.every(w => w.test(r.hay))); };
+const byInd = () => ['all', 'stock', 'sector'].includes(s.f);  // 채권·거시 등에는 업종이 없음
+const inInd = r => !s.ind.length || s.ind.includes(r.i);
+const inTab = (r, f) => (f === 'all' || r.f === f) && (!['all', 'stock', 'sector'].includes(f) || inInd(r));
+
+function drawInd() {
+  const t = T[s.lang], rows = search().filter(r => byInd() && s.f !== 'all' ? r.f === s.f : r.f === 'stock' || r.f === 'sector');
+  const btn = (k, label, n) => `<button data-i="${k}" aria-pressed="${k ? s.ind.includes(k) : !s.ind.length}"><span>${label}</span><small>${n}</small></button>`;
+  $('opts').innerHTML = btn('', t.indAll, rows.length) + Object.keys(IND).map(k => btn(k, indName(k), rows.filter(r => r.i === k).length)).join('');
+  $('show').textContent = t.show(rows.filter(inInd).length);
+}
+function drawList() {
+  const t = T[s.lang];
+  if (state !== 'ok') {
+    $('list').innerHTML = `<div id="none"><p>${t[state]}</p>${state === 'fail' ? `<button class="soft" id="retry">${t.retry}</button>` : ''}</div>`;
+    $('tabs').innerHTML = ''; $('ind').hidden = true;
+    return;
+  }
+  const found = search();
+  $('ind').hidden = !byInd();
+  $('indNow').textContent = s.ind.length ? s.ind.map(indName).join(', ') : t.indAll;
+  $('tabs').innerHTML = Object.entries(t.f).map(([k, v]) =>
+    `<button data-f="${k}" aria-pressed="${s.f === k}"><span>${v} ${found.filter(r => inTab(r, k)).length}</span></button>`).join('');
+  const rows = found.filter(r => inTab(r, s.f));
+  let last = '';
+  $('list').innerHTML = rows.slice(0, shown).map(r => {
+    const head = r.d === last ? '' : `<h2>${day(r.d)}</h2>`;
+    last = r.d;
+    const zh = s.lang === 'zh', tag = [AREA[r.i] ? t.f[r.f] : indName(r.i), KIND[r.k] && (zh ? KIND[r.k] : r.k), `ID ${r.id}`].filter(Boolean).join(' · ');
+    return `${head}<label class="row"><input type="checkbox" value="${r.id}"${s.picked.includes(r.id) ? ' checked' : ''}><span>${title(r)}<small>${esc(tag)}</small></span></label>`;
+  }).join('') || `<div id="none"><p>${t.none}</p><button class="soft" id="reset">${t.reset}</button></div>`;
+  $('list').dataset.more = rows.length > shown ? '1' : '';
+  $('wipe').hidden = !s.q;
+}
+function drawBar() {
+  const n = s.picked.length, t = T[s.lang];
+  $('open').disabled = !n;
+  $('open').textContent = n ? t.open(n) : t.pick;
+  $('send').textContent = t.send(n);
+  $('send').disabled = !inTg;
+  $('after').textContent = inTg ? t.after : t.out;
+}
+function drawSheet() {
+  $('cart').innerHTML = s.picked.map(id => {
+    const r = DATA.find(x => x.id === id);
+    return `<li><span>${title(r)}</span><button data-drop="${id}">${T[s.lang].remove}</button></li>`;
+  }).join('');
+}
+function draw() {
+  $('start').hidden = !!s.lang;
+  $('find').hidden = !s.lang;
+  if (!s.lang) return;
+  const t = T[s.lang];
+  document.documentElement.lang = s.lang === 'zh' ? 'zh-CN' : 'ko';
+  document.querySelectorAll('[data-t]').forEach(e => e.textContent = t[e.dataset.t]);
+  document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === s.lang));
+  $('q').placeholder = t.ph;
+  $('q').setAttribute('aria-label', t.ph);
+  $('wipe').setAttribute('aria-label', t.wipe);
+  $('q').value = s.q;
+  drawList(); drawBar(); drawSheet(); drawInd();
+}
+const top0 = () => { $('list').scrollTop = 0; };
+const again = () => { shown = STEP; drawList(); top0(); };
+let hint;
+const full = () => { const b = $('open'); b.textContent = T[s.lang].full; clearTimeout(hint); hint = setTimeout(drawBar, 2500); };
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.lang) { s.lang = d.lang; keep(); draw(); }
+  else if (d.f) { s.f = d.f; again(); document.querySelector(`[data-f="${d.f}"]`).focus({preventScroll:true}); }
+  else if (b.id === 'ind') { drawInd(); $('pickInd').showModal(); }
+  else if ('i' in d) {
+    s.ind = !d.i ? [] : s.ind.includes(d.i) ? s.ind.filter(x => x !== d.i) : [...s.ind, d.i];
+    keep(); drawInd(); again(); document.querySelector(`[data-i="${d.i}"]`).focus();
+  }
+  else if (b.id === 'wipe') { s.q = $('q').value = ''; again(); $('q').focus(); }
+  else if (b.id === 'reset') { s.q = $('q').value = ''; s.f = 'all'; s.ind = []; keep(); again(); }
+  else if (b.id === 'retry') load();
+  else if (b.id === 'open') { drawSheet(); $('sheet').showModal(); }
+  else if (b.id === 'send') { if (inTg && s.picked.length) tg.sendData(JSON.stringify({ids:s.picked})); }
+  else if ('close' in d) b.closest('dialog').close();
+  else if (d.drop) {
+    s.picked = s.picked.filter(x => x !== d.drop);
+    drawList(); drawBar(); drawSheet();
+    if (!s.picked.length) $('sheet').close();
+  }
+});
+for (const m of [$('sheet'), $('pickInd')]) m.addEventListener('click', e => { if (e.target === m) m.close(); });
+$('list').addEventListener('change', e => {
+  const id = e.target.value;
+  if (e.target.checked && s.picked.length >= MAX) { e.target.checked = false; full(); return; }
+  s.picked = e.target.checked ? [...s.picked, id] : s.picked.filter(x => x !== id);
+  drawBar();
+});
+$('q').addEventListener('input', () => { s.q = $('q').value; again(); });
+$('list').addEventListener('scroll', () => {
+  const l = $('list');
+  if (l.dataset.more && l.scrollTop + l.clientHeight > l.scrollHeight - 800) { shown += STEP; const y = l.scrollTop; drawList(); l.scrollTop = y; }
+});
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') $('q').blur(); });
+if (inTg) { tg.ready(); tg.expand(); }
+load();
+}
+</script>
+</body>
+</html>
