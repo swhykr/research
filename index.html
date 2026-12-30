@@ -196,7 +196,7 @@ const T = {
     indTitle:'选择行业',all:'全部',show:n=>`查看${n}篇`,pick:'请选择研报',open:n=>`申请${n}篇`,send:n=>`申请${n}篇`}
 };
 if (CALL) Object.assign(T.ko, {load:'일정을 불러오는 중입니다.', fail:KEY ? '일정을 불러오지 못했습니다.' : '텔레그램 봇의 [컨퍼런스콜 캘린더] 버튼으로 열어 주세요.', none:'등록된 컨퍼런스콜이 없습니다.',
-  hint:'[입장 안내]와 [다시듣기]는 봇 대화창으로 이어집니다. 대화창 아래에 [시작] 버튼이 나오면 한 번 눌러 주세요.'});
+  hint:'[입장 안내], [다시듣기], [노트 요청]은 봇 대화창으로 이어집니다. 대화창 아래에 [시작] 버튼이 나오면 한 번 눌러 주세요. 노트는 담당자 확인 후 봇이 보내 드립니다.'});
 const KIND = {'심층':'深度','주간':'周报','월간':'月报','코멘트':'点评','시황':'市况','모닝':'晨会'};
 
 // 업종을 보여 주는 순서. 이름은 시트의 '업종'과 '업종(중문)' 칸에서 오고, 여기 없는 새 이름은 맨 뒤에 붙음
@@ -229,7 +229,7 @@ async function open(table) {
   const pad = new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-512', salt:raw.slice(0, 16), iterations:1}, key, body.length * 8));
   const t = now();
   return JSON.parse(new TextDecoder().decode(body.map((b, i) => b ^ pad[i])))
-    .map(([no, a, b, ko, i, co, note, again]) => ({no, a, b, d:a.slice(0, 10), ko, i, co, note:/^https:/.test(note) ? note : '', again, on:b > t}))
+    .map(([no, a, b, ko, i, co, note, again]) => ({no, a, b, d:a.slice(0, 10), ko, i, co, note:note === 1, again, on:b > t}))
     .filter(r => r.on || r.note || r.again);
 }
 function load() {
@@ -298,7 +298,7 @@ function month() {
 }
 const card = r => {
   const live = r.on && r.a <= now(), st = live ? '진행 중' : r.on ? '예정' : '';
-  const b = (r.on ? `<button data-go="${r.no}">입장 안내</button>` : '') + (r.note ? `<button data-note="${esc(r.note)}">노트 보기</button>` : '') + (!r.on && r.again ? `<button data-go="${r.no}">다시듣기</button>` : '');
+  const b = (r.on ? `<button data-go="${r.no}">입장 안내</button>` : '') + (r.note ? `<button data-go="n${r.no}">노트 요청</button>` : '') + (!r.on && r.again ? `<button data-go="${r.no}">다시듣기</button>` : '');
   return `<div class="call"><small class="st">${st && `<i>${st}</i> · `}${r.a.slice(11)}~${r.b.slice(11)}${r.i && ' · ' + esc(r.i)}</small><b>${esc(r.ko)}</b>${r.co && `<small>${esc(r.co)}</small>`}<p>${b}</p></div>`;
 };
 const item = r => {
@@ -380,7 +380,6 @@ document.addEventListener('click', e => {
   else if (d.view) { s.view = d.view; shown = STEP; draw(); top0(); }
   else if (d.ym) { s.ym = d.ym; s.day = first([...new Set(DATA.map(r => r.d))].filter(x => x.startsWith(d.ym)).sort()); const next = b === b.parentNode.lastChild; drawList(); $('cal').querySelector('nav').children[next ? 2 : 0].focus({preventScroll:true}); }
   else if (d.day) { s.day = d.day; const y = $('list').scrollTop; drawList(); $('list').scrollTop = y; $('grid').querySelector(`[data-day="${d.day}"]`).focus({preventScroll:true}); }
-  else if (d.note) inTg ? tg.openLink(d.note) : window.open(d.note, '_blank', 'noopener');
   else if (d.go) { if (inTg && BOT) { tg.openTelegramLink(`https://t.me/${BOT}?start=${d.go}`); setTimeout(() => tg.close(), 400); } }
   else if (b.id === 'ind') { drawInd(); $('pickInd').showModal(); }
   else if ('i' in d) {
