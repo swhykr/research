@@ -194,7 +194,11 @@ const STEP = 60;
 const STORE = {find:{rows:[], state:'load'}, call:{rows:[], state:'load'}};
 let DATA = [], state = 'load', shown = STEP;
 // 봇이 준 주소: bot 봇 이름, k 컨퍼런스콜 목록을 푸는 값, new 아직 소속·성함을 모르는 고객, m 바로 열 화면(name, call, wl), c 컨퍼런스콜 번호
-const ARG = new URLSearchParams(location.search), KEY = ARG.get('k') || '', NEW = ARG.get('new') || '', MODE = ARG.get('m') || '';
+const ARG = new URLSearchParams(location.search), NEW = ARG.get('new') || '', MODE = ARG.get('m') || '';
+// 예전 메시지의 버튼에는 k 가 없으므로, 한 번 받은 값을 이 기기에 두었다가 씀. 그래도 없으면 봇으로 돌아가는 버튼을 보여 줌
+const HASK = !!ARG.get('k'), KEYAT = 'k' + (ARG.get('bot') || '');
+let KEY = ARG.get('k') || '';
+try { HASK ? localStorage.setItem(KEYAT, KEY) : KEY = localStorage.getItem(KEYAT) || ''; } catch {}
 const CALL = () => s.app === 'call';
 
 const tg = window.Telegram?.WebApp, inTg = !!tg && tg.platform !== 'unknown';
@@ -249,7 +253,7 @@ const T = {
     tap:'返回对话后，请点击下方出现的 [开始] 按钮，申请才会提交。',
     indTitle:'选择行业',all:'全部',show:n=>`查看${n}篇`,pick:'请选择研报',open:n=>`申请${n}篇`,send:n=>`申请${n}篇`}
 };
-const TCALL = {...T.ko, load:'일정을 불러오는 중입니다.', fail:KEY ? '일정을 불러오지 못했습니다.' : '텔레그램 봇에서 다시 열어 주세요.', none:'등록된 컨퍼런스콜이 없습니다.',
+const TCALL = {...T.ko, load:'일정을 불러오는 중입니다.', fail:HASK ? '일정을 불러오지 못했습니다.' : '이전 버튼으로 여셨습니다. 봇의 새 메시지에서 다시 열어 주세요.', none:'등록된 컨퍼런스콜이 없습니다.',
   hint:'[입장 안내], [다시듣기], [노트 요청]은 봇 대화창으로 이어집니다. 대화창 아래에 [시작] 버튼이 나오면 한 번 눌러 주세요. 노트는 담당자 확인 후 봇이 보내 드립니다.'};
 const text = () => CALL() ? TCALL : T[s.lang];
 const KIND = {'심층':'深度','주간':'周报','월간':'月报','코멘트':'点评','시황':'市况','모닝':'晨会'};
@@ -423,7 +427,7 @@ function drawList() {
   const t = text(), cal = s.view === 'cal';
   $('list').classList.toggle('month', cal);
   if (state !== 'ok') {
-    $('list').innerHTML = `<div id="none"><p>${t[state]}</p>${state === 'fail' ? `<button class="soft" id="retry">${t.retry}</button>` : ''}</div>`;
+    $('list').innerHTML = `<div id="none"><p>${t[state]}</p>${state === 'fail' ? CALL() && !HASK ? '<button class="soft" data-go="pdf">봇에서 다시 열기</button>' : `<button class="soft" id="retry">${t.retry}</button>` : ''}</div>`;
     $('tabs').innerHTML = '';
     return;
   }
