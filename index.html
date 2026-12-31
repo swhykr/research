@@ -129,6 +129,13 @@ dialog h2{position:static;border:0;padding:0;font-size:20px;color:var(--ink);fon
 .call p button{border-radius:12px;padding:0 18px;font-weight:700;font-size:15px;background:var(--fill)}
 .call p button:first-child{background:var(--key);color:var(--on)}
 #list>.note{margin:0;padding:14px 16px}
+#one h2{line-height:1.4;font-size:18px}
+#one p{margin:10px 0 0}
+#one .go{margin-top:12px}
+#one .soft.go{background:var(--fill);color:var(--ink)}
+#one dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:12px 0 0}
+#one dt{color:var(--sub)}
+#one dd{margin:0;font-weight:600}
 </style>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
@@ -186,6 +193,11 @@ dialog h2{position:static;border:0;padding:0;font-size:20px;color:var(--ink);fon
   <button id="show" class="go" data-close></button>
 </dialog>
 
+<dialog id="one">
+  <div class="top"><h2 id="oneT"></h2><button class="soft" data-close>닫기</button></div>
+  <div id="oneB"></div>
+</dialog>
+
 <script>
 {
 // 고객용 시트(공개 보기)에서 바로 읽음. 시트가 바뀌면 다음에 열 때 반영됨
@@ -193,8 +205,9 @@ const SHEET = 'https://docs.google.com/spreadsheets/d/1dJNHGvixQrLppV_ooK07AbPr8
 const STEP = 60;
 const STORE = {find:{rows:[], state:'load'}, call:{rows:[], state:'load'}};
 let DATA = [], state = 'load', shown = STEP;
-// 봇이 준 주소: bot 봇 이름, k 컨퍼런스콜 목록을 푸는 값, new 아직 소속·성함을 모르는 고객, m 바로 열 화면(name, call, wl), c 컨퍼런스콜 번호
+// 봇이 준 주소: bot 봇 이름, k 컨퍼런스콜 목록을 푸는 값, new 아직 소속·성함을 모르는 고객, m 바로 열 화면(name, call, wl), c 컨퍼런스콜 번호, w 화이트리스트(0 신청 전, 1 진행 중, 2 등록 완료. 예전 버튼에는 없음)
 const ARG = new URLSearchParams(location.search), NEW = ARG.get('new') || '', MODE = ARG.get('m') || '';
+let WL = ARG.get('w') || '';
 // 예전 메시지의 버튼에는 k 가 없거나 옛 값이 들어 있으므로, 목록이 열린 값을 이 기기에 두었다가 함께 써 봄. 둘 다 안 맞으면 봇으로 돌아가는 버튼을 보여 줌
 const KEYAT = 'k' + (ARG.get('bot') || ''), KEYS = [ARG.get('k')];
 try { KEYS.push(localStorage.getItem(KEYAT)); } catch {}
@@ -253,7 +266,7 @@ const T = {
     indTitle:'选择行业',all:'全部',show:n=>`查看${n}篇`,pick:'请选择研报',open:n=>`申请${n}篇`,send:n=>`申请${n}篇`}
 };
 const TCALL = {...T.ko, load:'일정을 불러오는 중입니다.', fail:'일정을 불러오지 못했습니다.', old:'이전 버튼으로 여셨습니다. 아래 버튼을 누르면 봇이 새 버튼을 보내 드립니다.', none:'등록된 컨퍼런스콜이 없습니다.',
-  hint:'[입장 안내], [다시듣기], [노트 요청]은 봇 대화창으로 이어집니다. 대화창 아래에 [시작] 버튼이 나오면 한 번 눌러 주세요. 노트는 담당자 확인 후 봇이 보내 드립니다.'};
+  hint:'[노트 요청]은 봇 대화창으로 이어집니다. 대화창 아래에 [시작] 버튼이 나오면 한 번 눌러 주세요. 노트는 담당자 확인 후 봇이 보내 드립니다.'};
 const text = () => CALL() ? TCALL : T[s.lang];
 const KIND = {'심층':'深度','주간':'周报','월간':'月报','코멘트':'点评','시황':'市况','모닝':'晨会'};
 
@@ -333,7 +346,7 @@ function drawAsk() {
   $('ask1').textContent = a.h; $('ask2').textContent = a.p; $('bad').hidden = true;
   $('fields').innerHTML = a.f.map(([k, name, ph, auto, type]) => `<label>${name}<input name="${k}" type="${type}" placeholder="${ph}" autocomplete="${auto}" value="${esc(me[k] || '')}"></label>`).join('');
   $('ok').textContent = s.app === 'wl' || !leaves() ? '다음' : '저장';
-  $('ask3').textContent = !leaves() ? '' : LIVE ? T.ko.tap.replace('요청이 접수됩니다', s.app === 'wl' ? '신청이 이어집니다' : '저장됩니다') : '텔레그램 봇에서 다시 열어 주세요.';
+  $('ask3').textContent = !leaves() || s.app === 'wl' && WL && LIVE ? '' : LIVE ? T.ko.tap.replace('요청이 접수됩니다', s.app === 'wl' ? '신청이 이어집니다' : '저장됩니다') : '텔레그램 봇에서 다시 열어 주세요.';
 }
 function answer(e) {
   e.preventDefault();
@@ -352,14 +365,14 @@ function answer(e) {
   if (!/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(v.mail)) return bad('mail', '이메일 주소를 확인해 주세요.');
   if (!/^\+?\d{9,15}$/.test(v.tel)) return bad('tel', '휴대전화번호를 확인해 주세요.');
   if (!/^[A-Z][A-Z' -]*$/.test(v.en) || !v.en.includes(' ')) return bad('en', '여권에 적힌 영문 이름을 성과 이름 사이를 띄어 적어 주세요.');
-  const rest = packForm(`${/^\d+$/.test(ARG.get('c') || '') ? ARG.get('c') : 0}|${v.mail}|${v.tel}|${v.en}`);
+  const rest = packForm(`${WLNO}|${v.mail}|${v.tel}|${v.en}`);
   if (rest.length > 64) return bad('mail', '입력하신 내용이 길어 보낼 수 없습니다. 담당자에게 문의해 주세요.');
   me = {...me, ...v}; keepMe();
-  go(rest);
+  WL ? sure(v) : go(rest);  // w 가 없는 예전 버튼이면 지금처럼 봇에서 확인
 }
 
 // 화면 옮기기. 뒤로 갈 곳은 늘 처음 화면 하나
-const canBack = () => s.app !== 'home' && !(s.app === 'wl' || MODE === 'name' || NEW && me.at !== NEW);
+const canBack = () => s.app !== 'home' && !(s.app === 'wl' && MODE === 'wl' || MODE === 'name' || NEW && me.at !== NEW);
 const native = inTg && !!tg.BackButton && tg.isVersionAtLeast?.('6.1');
 function enter(app) {
   s.app = app;
@@ -374,7 +387,7 @@ function enter(app) {
 }
 function back() {
   const d = document.querySelector('dialog[open]');
-  if (d) d.close(); else if (canBack()) enter('home');
+  if (d) d.close(); else if (canBack()) enter(s.app === 'wl' ? 'call' : 'home');
 }
 
 const title = r => {
@@ -420,9 +433,32 @@ function month() {
 }
 const card = r => {
   const live = r.on && r.a <= now(), st = live ? '진행 중' : r.on ? '예정' : '';
-  const b = (r.on ? `<button data-go="${r.no}">입장 안내</button>` : '') + (r.note ? `<button data-go="n${r.no}">노트 요청</button>` : '') + (!r.on && r.again ? `<button data-go="${r.no}">다시듣기</button>` : '');
+  const b = (r.on ? `<button data-one="${r.no}">입장 안내</button>` : '') + (r.note ? `<button data-go="n${r.no}">노트 요청</button>` : '') + (!r.on && r.again ? `<button data-one="${r.no}">다시듣기</button>` : '');
   return `<div class="call"><small class="st">${st && `<i>${st}</i> · `}${r.a.slice(11)}~${r.b.slice(11)}${r.i && ' · ' + esc(r.i)}</small><b>${esc(r.ko)}</b>${r.co && `<small>${esc(r.co)}</small>`}<p>${b}</p></div>`;
 };
+// 입장 안내: 봇으로 넘어가지 않고 이 화면에서 바로 보여 줌. 입장 주소는 이 페이지에 두지 않고, 등록된 고객에게 봇이 대화창으로 보냄
+const TAP = '<p class="note">누르시면 봇 대화창으로 이어집니다. 대화창 아래에 [시작] 버튼이 나오면 한 번 눌러 주세요.</p>';
+let WLNO = /^\d+$/.test(ARG.get('c') || '') ? ARG.get('c') : '0', form = '';
+function one(no) {
+  const r = STORE.call.rows.find(x => String(x.no) === String(no));
+  if (!r) return;
+  const what = r.on ? '입장 링크' : '다시듣기 링크', begun = r.a <= now();
+  $('oneT').textContent = r.ko;
+  $('oneB').innerHTML = `<p class="note">${day(r.d)} ${r.a.slice(11)}~${r.b.slice(11)}${r.i && ' · ' + esc(r.i)}</p>` + (r.co ? `<p class="note">관련종목: ${esc(r.co)}</p>` : '') +
+    (WL === '1' ? `<p>화이트리스트 등록을 진행하고 있습니다. 끝나면 봇 대화창으로 알려 드리고, 그때부터 모든 당사 컨퍼런스콜에 바로 입장하실 수 있습니다.</p><button class="soft go" data-go="${r.no}">진행 상황 확인하기</button>`
+    : WL === '0' ? `<p>컨퍼런스콜에 입장하시려면 화이트리스트 등록이 <b>최초 1회 필수</b>입니다. 한 번 등록하시면 이후 모든 당사 컨퍼런스콜에 바로 입장하실 수 있습니다.</p><button class="go" data-wl="${r.no}">화이트리스트 등록 신청</button>`
+    : `<p>화이트리스트에 등록하신 휴대폰, 이메일로 로그인하시면 ${r.on ? '입장하실' : '들으실'} 수 있습니다.</p><button class="go" data-go="${r.no}">${what} 받기</button>`) +
+    (r.on && !begun ? `<button class="soft go" data-go="t${r.no}">통역 요청하기</button>` : '') + (LIVE ? WL === '0' && (!r.on || begun) ? '' : TAP : '<p class="note">텔레그램 봇에서 여시면 이어서 진행하실 수 있습니다.</p>');
+  if (!$('one').open) $('one').showModal();
+}
+// 등록 신청: 적은 내용을 확인하고 바로 신청
+function sure(v) {
+  form = packForm(`${WLNO}|${v.mail}|${v.tel}|${v.en}`);
+  $('oneT').textContent = '이 정보로 신청할까요?';
+  $('oneB').innerHTML = `<dl><dt>이메일</dt><dd>${esc(v.mail)}</dd><dt>휴대전화</dt><dd>${esc(v.tel)}</dd><dt>영문 이름</dt><dd>${esc(v.en)}</dd></dl>
+    <p class="note">이 정보로 컨퍼런스콜 사이트(进门)에 등록해 드립니다.</p><button class="go" id="apply"${LIVE ? '' : ' disabled'}>신청하기</button>${LIVE ? TAP : '<p class="note">텔레그램 봇에서 다시 열어 주세요.</p>'}`;
+  $('one').showModal();
+}
 const item = r => {
   const tag = [ind(r), KIND[r.k] && (s.lang === 'zh' ? KIND[r.k] : r.k)].filter(Boolean).join(' · ');
   return `<label class="row"><input type="checkbox" value="${r.id}"${s.picked.includes(r.id) ? ' checked' : ''}><span>${title(r)}<small>${esc(tag)}</small></span></label>`;
@@ -509,6 +545,9 @@ document.addEventListener('click', e => {
   else if (d.ym) { s.ym = d.ym; s.day = first([...new Set(DATA.map(r => r.d))].filter(x => x.startsWith(d.ym)).sort()); const next = b === b.parentNode.lastChild; drawList(); $('cal').querySelector('nav').children[next ? 2 : 0].focus({preventScroll:true}); }
   else if (d.day) { s.day = d.day; const y = $('list').scrollTop; drawList(); $('list').scrollTop = y; $('grid').querySelector(`[data-day="${d.day}"]`).focus({preventScroll:true}); }
   else if (d.go) go(d.go);
+  else if (d.one) one(d.one);
+  else if (d.wl) if (head()) go(d.wl); else { WLNO = d.wl; $('one').close(); enter('wl'); }
+  else if (b.id === 'apply') { b.disabled = true; go('a' + form.slice(1)); }
   else if (b.id === 'ind') { drawInd(); $('pickInd').showModal(); }
   else if ('i' in d) {
     s.ind = !d.i ? [] : s.ind.includes(d.i) ? s.ind.filter(x => x !== d.i) : [...s.ind, d.i];
@@ -527,7 +566,7 @@ document.addEventListener('click', e => {
     if (!s.picked.length) $('sheet').close();
   }
 });
-for (const m of [$('sheet'), $('pickInd')]) m.addEventListener('click', e => { if (e.target === m) m.close(); });
+for (const m of [$('sheet'), $('pickInd'), $('one')]) m.addEventListener('click', e => { if (e.target === m) m.close(); });
 $('list').addEventListener('change', e => {
   const id = e.target.value;
   if (e.target.checked && s.picked.length >= max()) { e.target.checked = false; full(); return; }
