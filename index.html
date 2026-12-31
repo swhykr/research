@@ -311,7 +311,7 @@ async function open(table) {
 }
 function load(app) {
   const my = STORE[app], call = app === 'call';
-  const show = st => { my.state = st; if (s.app === app) { DATA = my.rows; state = st; draw(); } };
+  const show = st => { my.state = st; if (s.app === app) { DATA = my.rows; state = st; draw(); direct(); } };
   const cb = 'got' + app + Date.now(), el = document.createElement('script');
   const end = ok => { clearTimeout(timer); window[cb] = () => {}; el.remove(); show(ok === 'old' ? ok : ok ? 'ok' : 'fail'); };
   const timer = setTimeout(() => end(false), 25000);
@@ -384,6 +384,16 @@ function enter(app) {
   if (ASK[app]) drawAsk();
   draw();
   $('list').scrollTop = 0;
+  direct();
+}
+// 봇의 번호 버튼(m=call&c=번호)으로 열면 그 컨퍼런스콜의 안내를 바로 펼침. 목록을 불러온 뒤 한 번만
+let GOAL = MODE === 'call' ? ARG.get('c') : '';
+function direct() {
+  if (!GOAL || s.app !== 'call' || state !== 'ok') return;
+  const r = DATA.find(x => String(x.no) === GOAL);
+  GOAL = '';
+  if (!r) return;
+  s.day = r.d; s.ym = r.d.slice(0, 7); drawList(); one(r.no);
 }
 function back() {
   const d = document.querySelector('dialog[open]');
